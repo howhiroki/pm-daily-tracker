@@ -1,0 +1,896 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>PM Daily Tracker</title>
+<style>
+  * { box-sizing: border-box; }
+  :root{
+    --bg:#0c0f12; --panel:#14191e; --panel2:#1a2027; --line:#262f38;
+    --text:#eef2f5; --muted:#94a3ae; --faint:#64737f;
+    --green:#3ecf8e; --green-dim:#173528; --red:#f26d6d; --amber:#e8b44a;
+    --radius:14px;
+  }
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .wrap{ max-width:980px; margin:0 auto; padding:22px 16px 48px; }
+  header{ margin:6px 2px 20px; }
+  h1{ font-size:26px; line-height:1.15; margin:0 0 6px; letter-spacing:-.02em; }
+  .sub{ color:var(--amber); font-weight:600; font-size:15px; margin:0; }
+  .sub-note{ color:var(--muted); font-size:14px; margin:6px 0 0; max-width:64ch; line-height:1.5; }
+  .card{ background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:18px; margin-bottom:16px; }
+  .card h2{ font-size:15px; margin:0 0 14px; letter-spacing:.01em; }
+  .grid{ display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start; }
+  @media (max-width:760px){ .grid{ grid-template-columns:1fr; } }
+  .grid .card{ margin-bottom:0; }
+  @media (max-width:760px){ .grid{ margin-bottom:16px; } }
+  label{ display:block; font-size:13px; color:var(--muted); font-weight:600; margin:16px 0 7px; }
+  label:first-of-type{ margin-top:0; }
+  .field{ display:flex; align-items:stretch; gap:0; }
+  .field .unit{
+    display:flex; align-items:center; padding:0 12px; color:var(--muted);
+    background:var(--panel2); border:1px solid var(--line); font-size:15px;
+  }
+  .field .unit.left{ border-right:0; border-radius:10px 0 0 10px; }
+  .field .unit.right{ border-left:0; border-radius:0 10px 10px 0; }
+  input, select{
+    width:100%; min-height:48px; padding:10px 12px; font-size:18px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    color:var(--text); background:var(--panel2);
+    border:1px solid var(--line); border-radius:10px; outline:none;
+  }
+  .field input{ border-radius:0; }
+  .field input:first-child{ border-radius:10px 0 0 10px; }
+  .field input:last-child{ border-radius:0 10px 10px 0; }
+  input:focus, select:focus{ border-color:var(--green); }
+  input[type="text"]{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:14px; }
+  .chips{ display:flex; flex-wrap:wrap; gap:8px; margin-top:9px; }
+  button{
+    min-height:40px; padding:8px 14px; border-radius:999px; cursor:pointer;
+    border:1px solid var(--line); background:var(--panel2); color:var(--text);
+    font-size:14px; font-weight:600; font-family:inherit;
+  }
+  button:active{ transform:translateY(1px); }
+  button.active{ background:var(--green-dim); border-color:var(--green); color:var(--green); }
+  button.primary{ background:var(--green); border-color:var(--green); color:#07130d; }
+  button.ghost{ background:transparent; }
+  button[disabled]{ opacity:.55; cursor:default; }
+  .hint{ color:var(--faint); font-size:13px; line-height:1.5; margin:8px 0 0; }
+  .hint b{ color:var(--muted); }
+  input[type="range"]{ padding:0; min-height:36px; accent-color:var(--green); border:0; background:transparent; }
+  .error{ display:none; margin-top:14px; padding:11px 13px; border-radius:10px;
+    background:#33191b; border:1px solid #5c2a2e; color:#ffb3b3; font-size:14px; line-height:1.45; }
+  .error.show{ display:block; }
+  .warn{ display:none; margin-top:12px; padding:11px 13px; border-radius:10px;
+    background:#332a14; border:1px solid #5c4a1e; color:#f2d492; font-size:14px; line-height:1.5; }
+  .warn.show{ display:block; }
+  .wallet-row{ display:flex; gap:10px; align-items:stretch; }
+  .wallet-row input{ flex:1 1 auto; min-width:0; }
+  .wallet-row button{ flex:0 0 auto; border-radius:10px; min-height:48px; padding:8px 20px; }
+  @media (max-width:520px){ .wallet-row{ flex-direction:column; } .wallet-row button{ width:100%; } }
+  .status{ color:var(--faint); font-size:13px; margin:10px 0 0; min-height:18px; }
+
+  .hero{ text-align:left; }
+  .hero .cap{ color:var(--muted); font-size:13px; font-weight:600; }
+  .hero .big{
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:clamp(42px,10vw,58px); font-weight:700; letter-spacing:-.03em; line-height:1.05; margin:4px 0 2px;
+  }
+  .hero .big.pos{ color:var(--green); } .hero .big.neg{ color:var(--red); }
+  .hero .state{ font-size:16px; font-weight:700; margin-top:2px; }
+  .hero .state.hit{ color:var(--green); } .hero .state.open{ color:var(--amber); }
+  .bar{ height:14px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); margin:14px 0 6px; overflow:hidden; }
+  .bar > div{ height:100%; width:0%; background:var(--amber); border-radius:999px; transition:width .4s ease; }
+  .bar > div.hit{ background:var(--green); }
+  .bar > div.neg{ background:var(--red); }
+  .bar-labels{ display:flex; justify-content:space-between; color:var(--faint); font-size:12px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .stats{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:16px; }
+  @media (max-width:640px){ .stats{ grid-template-columns:1fr 1fr; } }
+  .stat{ background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .stat .k{ color:var(--muted); font-size:12px; font-weight:600; }
+  .stat .v{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:19px; font-weight:700; margin-top:3px; overflow-wrap:anywhere; }
+  .stat .d{ color:var(--faint); font-size:12px; margin-top:2px; line-height:1.35; }
+  .v.pos{ color:var(--green); } .v.neg{ color:var(--red); }
+
+  .entry{ display:flex; align-items:center; gap:12px; padding:12px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .entry:first-of-type{ border-top:0; }
+  .entry .main{ flex:1 1 220px; min-width:0; }
+  .entry .bet{ font-weight:600; overflow-wrap:anywhere; line-height:1.4; }
+  .entry .meta{ color:var(--muted); font-size:13px; margin-top:2px; line-height:1.45; }
+  .entry .amt{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-weight:700; font-size:16px; min-width:84px; text-align:right; }
+  .entry .amt .sub2{ display:block; font-size:12px; font-weight:600; color:var(--faint); margin-top:2px; }
+  .pill{ display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; vertical-align:1px; letter-spacing:.04em; }
+  .pill.buy{ background:#1b2a3a; color:#7db8e8; }
+  .pill.sell{ background:var(--green-dim); color:var(--green); }
+  .pill.redeem{ background:#2e2440; color:#c3a6f2; }
+  .pill.other{ background:#332a14; color:var(--amber); }
+  .empty{ color:var(--muted); font-size:14px; padding:6px 0 2px; line-height:1.55; }
+  .method p{ color:var(--muted); font-size:14px; line-height:1.6; margin:0 0 10px; }
+  .method p:last-child{ margin-bottom:0; }
+  .method b{ color:var(--text); }
+
+  .rows{ margin:6px 0 0; }
+  .row{ display:flex; justify-content:space-between; gap:16px; padding:11px 0; border-bottom:1px solid var(--line); font-size:15px; }
+  .row:last-child{ border-bottom:0; }
+  .row .k{ color:var(--muted); }
+  .row .v{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-weight:600; text-align:right; white-space:nowrap; }
+  .stake-hero{ padding:2px 0 12px; border-bottom:1px solid var(--line); }
+  .stake-hero .cap{ color:var(--muted); font-size:13px; font-weight:600; }
+  .stake-hero .big{
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:clamp(34px,8vw,44px); font-weight:700; letter-spacing:-.03em; line-height:1.05; margin:4px 0 2px;
+  }
+  .stake-hero .cap2{ color:var(--muted); font-size:14px; }
+  .stake-hero .cap2 b{ color:var(--green); }
+  .split-out{ display:none; }
+  .split-out.show{ display:block; }
+  .betbox{ background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-top:10px; }
+  .betbox .t{ font-size:13px; color:var(--muted); font-weight:700; margin-bottom:4px; }
+  .betbox .amt{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:22px; font-weight:700; }
+  .betbox .det{ color:var(--muted); font-size:13px; margin-top:2px; line-height:1.45; }
+  .scenario{ display:flex; justify-content:space-between; gap:14px; padding:10px 0; border-bottom:1px solid var(--line); font-size:15px; }
+  .scenario:last-child{ border-bottom:0; }
+  .scenario .v{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-weight:700; }
+  .actions{ display:flex; flex-wrap:wrap; gap:9px; margin-top:16px; }
+  .actions button{ flex:1 1 auto; min-height:46px; }
+  footer{ color:var(--faint); font-size:13px; line-height:1.55; margin:4px 2px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>PM Daily Tracker</h1>
+    <p class="sub">Savings don&rsquo;t get bet.</p>
+    <p class="sub-note">Reads your Polymarket wallet and tells you if today&rsquo;s realized profit hit the target &mdash; fees included, so you don&rsquo;t come up short. The daily number is an average to pace against; skipping a day is a valid play, not a debt to chase.</p>
+  </header>
+
+  <div class="card">
+    <h2>Your Polymarket wallet</h2>
+    <label for="walletAddress">Wallet address (public 0x&hellip; address, safe to paste)</label>
+    <div class="wallet-row">
+      <input id="walletAddress" type="text" placeholder="0x…" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <button type="button" class="primary" id="loadBtn">Load</button>
+    </div>
+    <p class="hint">Saved on this device only. It reads public on-chain activity &mdash; it can&rsquo;t move funds or place bets.</p>
+
+    <label for="goalTarget">Daily target</label>
+    <div class="field"><span class="unit left">$</span><input id="goalTarget" type="number" inputmode="decimal" min="0" step="0.25" value="12.5"></div>
+    <div class="chips" id="goalChips">
+      <button type="button" data-goal="12.5">$12.50</button>
+      <button type="button" data-goal="25">$25</button>
+      <button type="button" data-goal="50">$50</button>
+    </div>
+
+    <p class="status" id="status"></p>
+    <div class="error" id="walletError" role="alert"></div>
+    <div class="warn" id="walletWarn"></div>
+  </div>
+
+  <div class="card">
+    <div class="hero">
+      <div class="cap" id="todayCap">Realized today (WAT)</div>
+      <div class="big" id="realizedBig">$&mdash;</div>
+      <div class="state open" id="goalState">Paste your wallet address above to see today&rsquo;s number.</div>
+      <div class="bar"><div id="goalBar"></div></div>
+      <div class="bar-labels"><span>$0</span><span id="barTarget">target $12.50</span></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">Remaining</div><div class="v" id="statRemaining">&mdash;</div><div class="d" id="statRemainingD">to hit today&rsquo;s target</div></div>
+      <div class="stat"><div class="k">Bought today</div><div class="v" id="statBought">&mdash;</div><div class="d">cash out on buys</div></div>
+      <div class="stat"><div class="k">Sold / redeemed today</div><div class="v" id="statSold">&mdash;</div><div class="d">cash back in</div></div>
+      <div class="stat"><div class="k">Open positions</div><div class="v" id="statOpen">&mdash;</div><div class="d" id="statOpenD">current value, unrealized separate</div></div>
+    </div>
+    <div class="warn" id="redeemWarn"></div>
+  </div>
+
+  <div class="card">
+    <h2>Today&rsquo;s activity <span style="color:var(--faint);font-weight:600">(WAT, newest first)</span></h2>
+    <div id="todayList"><p class="empty">Nothing loaded yet.</p></div>
+  </div>
+
+  <div class="card">
+    <h2>Open positions</h2>
+    <div id="openList"><p class="empty">Nothing loaded yet. Open positions don&rsquo;t count toward today&rsquo;s realized total until you sell or redeem.</p></div>
+  </div>
+
+  <div class="card method">
+    <h2>How today&rsquo;s number is worked out</h2>
+    <p><b>Realized only.</b> A bet counts toward today when you <b>sell</b> it or <b>redeem</b> it after the market resolves &mdash; not while it&rsquo;s still open. Open positions are shown above with their current value and unrealized profit, but they don&rsquo;t move today&rsquo;s number.</p>
+    <p><b>Average cost.</b> For each market outcome, your buys are averaged into one cost per share. When you sell, profit = cash received minus the average cost of the shares sold. When you redeem, profit = cash received minus whatever cost was left in that outcome. So buying last night and settling after midnight still counts the full profit (or loss) on the day you sell or redeem.</p>
+    <p><b>Fees are already in.</b> The maths uses Polymarket&rsquo;s reported cash amounts for each trade, so any fees already reflected in those amounts are included &mdash; the total isn&rsquo;t short by fees.</p>
+    <p><b>Day boundary is WAT</b> (Africa/Lagos, UTC+1). &ldquo;Today&rdquo; runs midnight to midnight Lagos time. Rewards, rebates and yield are listed in today&rsquo;s activity but don&rsquo;t count toward the target &mdash; it&rsquo;s trading profit only. If a market has resolved but you haven&rsquo;t redeemed yet, that money is flagged above and only counts once you redeem it.</p>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Stake calculator</h2>
+      <p class="hint" style="margin:0 0 4px">Exact stake to hit a profit target at a given price, fee included.</p>
+
+      <label for="target">Target profit</label>
+      <div class="field"><span class="unit left">$</span><input id="target" type="number" inputmode="decimal" min="0" step="0.25" value="12.5"></div>
+      <div class="chips" id="stakeChips">
+        <button type="button" data-target="6.25">$6.25</button>
+        <button type="button" data-target="12.5">$12.50</button>
+        <button type="button" data-target="25">$25</button>
+        <button type="button" data-target="50">$50</button>
+      </div>
+
+      <label for="price">Share price <span id="priceEcho" style="color:var(--text)"></span></label>
+      <div class="field"><input id="price" type="number" inputmode="decimal" min="1" max="99" step="0.1" value="55"><span class="unit right">&cent;</span></div>
+      <input id="priceRange" type="range" min="5" max="95" step="1" value="55" aria-label="Share price slider">
+
+      <div id="priceBWrap" style="display:none">
+        <label for="priceB">Second bet share price</label>
+        <div class="field"><input id="priceB" type="number" inputmode="decimal" min="1" max="99" step="0.1" value="55"><span class="unit right">&cent;</span></div>
+      </div>
+
+      <label for="feeRate">Fee rate</label>
+      <div class="chips" id="feeChips" style="margin:0 0 9px">
+        <button type="button" data-fee="0.05">Market order (taker)</button>
+        <button type="button" data-fee="0">Limit order (maker)</button>
+      </div>
+      <div class="field"><input id="feeRate" type="number" inputmode="decimal" min="0" step="0.01" value="0.05"></div>
+      <p class="hint">Polymarket sports taker fee: <b>shares &times; 0.05 &times; p &times; (1&minus;p)</b>. Limit (maker) orders pay <b>no fee</b> &mdash; set the rate to 0.</p>
+
+      <label>Mode</label>
+      <div class="chips" id="modeChips" style="margin-top:0">
+        <button type="button" data-mode="single" class="active">One bet</button>
+        <button type="button" data-mode="split">Split &mdash; two half bets</button>
+      </div>
+      <p class="hint" id="modeHint">One bet for the full target.</p>
+
+      <div class="error" id="stakeError" role="alert"></div>
+    </div>
+
+    <div class="card">
+      <h2>What to stake</h2>
+      <div id="singleOut">
+        <div class="stake-hero">
+          <div class="cap">Stake (total you pay, fee included)</div>
+          <div class="big" id="stakeBig">$&mdash;</div>
+          <div class="cap2" id="heroCap"></div>
+        </div>
+        <div class="rows">
+          <div class="row"><span class="k">Shares to buy</span><span class="v" id="shares">&mdash;</span></div>
+          <div class="row"><span class="k">Share cost</span><span class="v" id="shareCost">&mdash;</span></div>
+          <div class="row"><span class="k">Fee</span><span class="v" id="fee">&mdash;</span></div>
+          <div class="row"><span class="k">Payout if it wins</span><span class="v" id="payout">&mdash;</span></div>
+          <div class="row"><span class="k">Profit if it wins</span><span class="v pos" id="profit">&mdash;</span></div>
+          <div class="row"><span class="k">Loss if it loses</span><span class="v neg" id="loss">&mdash;</span></div>
+          <div class="row"><span class="k">Breakeven win rate</span><span class="v" id="breakeven">&mdash;</span></div>
+        </div>
+        <p class="hint" id="beHint"></p>
+      </div>
+
+      <div class="split-out" id="splitOut">
+        <div class="betbox">
+          <div class="t">BET 1 &mdash; HALF TARGET</div>
+          <div class="amt" id="splitStake1">$&mdash;</div>
+          <div class="det" id="splitDet1"></div>
+        </div>
+        <div class="betbox">
+          <div class="t">BET 2 &mdash; HALF TARGET</div>
+          <div class="amt" id="splitStake2">$&mdash;</div>
+          <div class="det" id="splitDet2"></div>
+        </div>
+        <div class="rows" style="margin-top:10px">
+          <div class="row"><span class="k">Total staked</span><span class="v" id="splitTotal">&mdash;</span></div>
+        </div>
+        <h2 style="margin-top:16px">How the day ends</h2>
+        <div class="scenario"><span>Both win</span><span class="v pos" id="scBoth">&mdash;</span></div>
+        <div class="scenario"><span>One wins, one loses</span><span class="v" id="scOne">&mdash;</span></div>
+        <div class="scenario"><span>Both lose</span><span class="v neg" id="scNone">&mdash;</span></div>
+        <p class="hint">Splitting doesn&rsquo;t change the edge &mdash; it just means one bad game can&rsquo;t zero the day.</p>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="ghost" id="copyBtn">Copy summary</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Data: Polymarket public data API, read live in your browser when you load or refresh. Stake maths: shares = target &divide; ((1&minus;p) &times; (1 &minus; feeRate &times; p)); stake = shares &times; p + fee; each winning share pays $1. Breakeven win rate = stake &divide; shares.
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+  function money(n){
+    var sign = n < 0 ? "-$" : "$";
+    return sign + Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+  function signed(n){
+    return (n > 0 ? "+" : n < 0 ? "-" : "") + "$" +
+      Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+  function sharesFmt(n){
+    return n.toLocaleString("en-US",{maximumFractionDigits:2});
+  }
+  function cents(p){ return (p * 100).toFixed(p * 100 % 1 === 0 ? 0 : 1) + "¢"; }
+
+  /* ================= WAT day helpers (Africa/Lagos = UTC+1, no DST) ================= */
+  var HOUR = 3600000, DAY = 86400000;
+  function watDayStartMs(nowMs){
+    var wat = new Date(nowMs + HOUR);
+    return Date.UTC(wat.getUTCFullYear(), wat.getUTCMonth(), wat.getUTCDate()) - HOUR;
+  }
+  function watDateLabel(nowMs){
+    var wat = new Date(nowMs + HOUR);
+    return wat.getUTCDate() + " " + MONTHS[wat.getUTCMonth()] + " " + wat.getUTCFullYear();
+  }
+  function watTime(tsSec){
+    var d = new Date(tsSec * 1000 + HOUR);
+    var hh = String(d.getUTCHours()).padStart(2,"0");
+    var mm = String(d.getUTCMinutes()).padStart(2,"0");
+    return hh + ":" + mm;
+  }
+
+  /* ================= wallet tracker ================= */
+  var API = "https://data-api.polymarket.com/v2";
+  var WALLET_KEY = "pm-tracker-wallet-v1";
+  var lastResult = null;   // { realized, bought, sold, todayItems, open, redeemable, openValue, unrealized, warnings[] }
+  var loading = false;
+
+  function goal(){
+    var g = parseFloat($("goalTarget").value);
+    return isFinite(g) && g > 0 ? g : 12.5;
+  }
+  function saveWallet(){
+    try {
+      localStorage.setItem(WALLET_KEY, JSON.stringify({
+        address: $("walletAddress").value.trim(),
+        target: goal()
+      }));
+    } catch(e){}
+  }
+  function loadSavedWallet(){
+    try {
+      var raw = localStorage.getItem(WALLET_KEY);
+      if (!raw) return false;
+      var v = JSON.parse(raw);
+      if (v.address) $("walletAddress").value = v.address;
+      if (isFinite(v.target) && v.target > 0) $("goalTarget").value = v.target;
+      return !!v.address;
+    } catch(e){ return false; }
+  }
+
+  function fetchJson(url){
+    var ctrl = ("AbortController" in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 25000) : null;
+    return fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function(res){
+      if (timer) clearTimeout(timer);
+      return res.json().catch(function(){ return null; }).then(function(body){
+        if (!res.ok){
+          var msg = body && body.error ? body.error : ("Polymarket API returned " + res.status);
+          throw new Error(msg);
+        }
+        return body;
+      });
+    }, function(err){
+      if (timer) clearTimeout(timer);
+      if (err && err.name === "AbortError") throw new Error("Timed out reading Polymarket. Check your connection and refresh.");
+      throw new Error("Couldn't reach Polymarket's data API. Check your connection and refresh.");
+    });
+  }
+
+  function fetchPaged(path, user, limit, maxPages, onPage){
+    var items = [];
+    var truncated = false;
+    function page(cursor, n){
+      var url = API + path + "?user=" + encodeURIComponent(user) + "&limit=" + limit +
+        (cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
+      return fetchJson(url).then(function(body){
+        var data = (body && body.data) || [];
+        items = items.concat(data);
+        if (onPage) onPage(items.length);
+        var pag = (body && body.pagination) || {};
+        if (pag.has_more && pag.next_cursor){
+          if (n + 1 >= maxPages){ truncated = true; return items; }
+          return page(pag.next_cursor, n + 1);
+        }
+        return items;
+      });
+    }
+    return page(null, 0).then(function(all){
+      return { items: all, truncated: truncated };
+    });
+  }
+
+  function computeToday(activity, dayStartMs){
+    var dayEndMs = dayStartMs + DAY;
+    // Process oldest -> newest for average-cost basis. API returns newest first,
+    // so ties on timestamp break by original index descending.
+    var ordered = activity.map(function(a, i){ return { a: a, i: i }; })
+      .sort(function(x, y){
+        return (x.a.timestamp - y.a.timestamp) || (y.i - x.i);
+      });
+    var book = {};  // token_id -> { shares, cost }
+    var realized = 0, bought = 0, sold = 0;
+    var unknownBasis = 0;
+    var realizedByIndex = {};  // original index -> realized pnl for sells/redeems today
+
+    ordered.forEach(function(entry){
+      var a = entry.a;
+      var tsMs = a.timestamp * 1000;
+      var inToday = tsMs >= dayStartMs && tsMs < dayEndMs;
+      var size = Math.abs(parseFloat(a.size) || 0);
+      var cash = Math.abs(parseFloat(a.usdc_size) || 0);
+      var token = a.token_id || "";
+      var pos = book[token] || (book[token] = { shares: 0, cost: 0 });
+
+      if (a.type === "TRADE" && a.side === "BUY"){
+        pos.shares += size;
+        pos.cost += cash;
+        if (inToday) bought += cash;
+      } else if ((a.type === "TRADE" && a.side === "SELL") || a.type === "REDEEM"){
+        var held = pos.shares;
+        var avg = held > 0 ? pos.cost / held : 0;
+        var covered = Math.min(size, held);
+        var costRemoved = avg * covered;
+        var pnl = cash - costRemoved;
+        if (size > held + 1e-9) unknownBasis += inToday ? 1 : 0;
+        pos.shares = Math.max(0, held - size);
+        pos.cost = Math.max(0, pos.cost - costRemoved);
+        if (pos.shares < 1e-9){ pos.shares = 0; pos.cost = 0; }
+        if (inToday){
+          realized += pnl;
+          sold += cash;
+          realizedByIndex[entry.i] = pnl;
+        }
+      }
+      // Other types (REWARD, MAKER_REBATE, TAKER_REBATE, YIELD, ...) are listed
+      // in today's activity but don't count toward the trading target.
+    });
+
+    var todayItems = activity.map(function(a, i){ return { a: a, i: i }; })
+      .filter(function(e){
+        var tsMs = e.a.timestamp * 1000;
+        return tsMs >= dayStartMs && tsMs < dayEndMs;
+      })
+      .sort(function(x, y){ return (y.a.timestamp - x.a.timestamp) || (x.i - y.i); });
+
+    return {
+      realized: realized, bought: bought, sold: sold,
+      todayItems: todayItems, realizedByIndex: realizedByIndex,
+      unknownBasis: unknownBasis
+    };
+  }
+
+  function renderGoal(){
+    var g = goal();
+    $("barTarget").textContent = "target " + money(g);
+    var chips = $("goalChips").querySelectorAll("button");
+    for (var i = 0; i < chips.length; i++)
+      chips[i].classList.toggle("active", parseFloat(chips[i].getAttribute("data-goal")) === g);
+    if (!lastResult) return;
+
+    var r = lastResult.realized;
+    var big = $("realizedBig");
+    big.textContent = signed(r);
+    big.className = "big " + (r > 0 ? "pos" : r < 0 ? "neg" : "");
+    var state = $("goalState");
+    var bar = $("goalBar");
+    var pct = g > 0 ? Math.max(0, Math.min(100, r / g * 100)) : 0;
+    bar.style.width = pct + "%";
+    if (r >= g){
+      state.textContent = "Target hit ✓  " + money(r - g) + " over.";
+      state.className = "state hit";
+      bar.className = "hit";
+      $("statRemaining").textContent = money(0);
+      $("statRemainingD").textContent = "surplus " + signed(r - g) + " — done for today";
+    } else {
+      state.textContent = money(g - r) + " to go" + (r < 0 ? " (down " + money(-r) + " so far today)." : ".");
+      state.className = "state open";
+      bar.className = r < 0 ? "neg" : "";
+      if (r < 0) bar.style.width = "100%";
+      $("statRemaining").textContent = money(g - r);
+      $("statRemainingD").textContent = "to hit today's target";
+    }
+  }
+
+  function pillFor(a){
+    if (a.type === "TRADE" && a.side === "BUY") return ["BUY", "buy"];
+    if (a.type === "TRADE" && a.side === "SELL") return ["SELL", "sell"];
+    if (a.type === "REDEEM") return ["REDEEM", "redeem"];
+    return [String(a.type || "OTHER").replace(/_/g, " "), "other"];
+  }
+
+  function renderResult(res){
+    lastResult = res;
+    $("todayCap").textContent = "Realized today — " + watDateLabel(Date.now()) + " (WAT)";
+    $("statBought").textContent = money(res.bought);
+    $("statSold").textContent = money(res.sold);
+    $("statOpen").textContent = money(res.openValue);
+    $("statOpenD").textContent = res.open.length + (res.open.length === 1 ? " position" : " positions") +
+      " · unrealized " + signed(res.unrealized);
+    renderGoal();
+
+    // Redeemable warning
+    var rw = $("redeemWarn");
+    if (res.redeemable.length){
+      var total = res.redeemable.reduce(function(s, p){ return s + (parseFloat(p.current_value) || 0); }, 0);
+      rw.textContent = "⏳ " + money(total) + " sitting in " + res.redeemable.length +
+        " resolved position" + (res.redeemable.length === 1 ? "" : "s") +
+        " waiting to be redeemed. It doesn't count toward today until you redeem it on Polymarket.";
+      rw.classList.add("show");
+    } else {
+      rw.classList.remove("show");
+    }
+
+    // Today's activity
+    var list = $("todayList");
+    list.innerHTML = "";
+    if (!res.todayItems.length){
+      list.innerHTML = '<p class="empty">No activity today yet. A quiet day is fine — the target is an average, not a quota.</p>';
+    } else {
+      res.todayItems.forEach(function(entry){
+        var a = entry.a;
+        var pill = pillFor(a);
+        var cash = Math.abs(parseFloat(a.usdc_size) || 0);
+        var size = Math.abs(parseFloat(a.size) || 0);
+        var isBuy = a.type === "TRADE" && a.side === "BUY";
+        var isCounted = (a.type === "TRADE" && a.side === "SELL") || a.type === "REDEEM";
+
+        var row = document.createElement("div");
+        row.className = "entry";
+        var main = document.createElement("div");
+        main.className = "main";
+        var bet = document.createElement("div");
+        bet.className = "bet";
+        var pillEl = document.createElement("span");
+        pillEl.className = "pill " + pill[1];
+        pillEl.textContent = pill[0];
+        bet.appendChild(pillEl);
+        bet.appendChild(document.createTextNode(" " + (a.title || "Polymarket credit") +
+          (a.outcome ? " — " + a.outcome : "")));
+        var meta = document.createElement("div");
+        meta.className = "meta";
+        var metaText = watTime(a.timestamp) + " WAT";
+        if (a.type === "TRADE" || a.type === "REDEEM")
+          metaText += " · " + sharesFmt(size) + " shares" +
+            (a.type === "TRADE" ? " at " + cents(parseFloat(a.price) || 0) : "");
+        if (!isBuy && !isCounted) metaText += " · not counted toward target";
+        meta.textContent = metaText;
+        main.appendChild(bet);
+        main.appendChild(meta);
+
+        var amt = document.createElement("div");
+        amt.className = "amt";
+        amt.textContent = isBuy ? "-" + money(cash) : "+" + money(cash);
+        amt.style.color = isBuy ? "var(--muted)" : "var(--green)";
+        if (isCounted && res.realizedByIndex.hasOwnProperty(entry.i)){
+          var pnl = res.realizedByIndex[entry.i];
+          var sub = document.createElement("span");
+          sub.className = "sub2";
+          sub.textContent = signed(pnl) + " realized";
+          sub.style.color = pnl >= 0 ? "var(--green)" : "var(--red)";
+          amt.appendChild(sub);
+        }
+        row.appendChild(main);
+        row.appendChild(amt);
+        list.appendChild(row);
+      });
+    }
+
+    // Open positions
+    var open = $("openList");
+    open.innerHTML = "";
+    if (!res.open.length){
+      open.innerHTML = '<p class="empty">No open positions. Anything you buy shows here until you sell or redeem it.</p>';
+    } else {
+      var shown = res.open.slice(0, 25);
+      shown.forEach(function(p){
+        var row = document.createElement("div");
+        row.className = "entry";
+        var main = document.createElement("div");
+        main.className = "main";
+        var bet = document.createElement("div");
+        bet.className = "bet";
+        bet.textContent = (p.title || "Position") + (p.outcome ? " — " + p.outcome : "");
+        var meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = sharesFmt(parseFloat(p.current_size) || 0) + " shares · avg " +
+          cents(parseFloat(p.avg_price) || 0) + " · now " + cents(parseFloat(p.current_price) || 0);
+        main.appendChild(bet);
+        main.appendChild(meta);
+        var amt = document.createElement("div");
+        amt.className = "amt";
+        amt.textContent = money(parseFloat(p.current_value) || 0);
+        var un = parseFloat(p.unrealized_pnl) || 0;
+        var sub = document.createElement("span");
+        sub.className = "sub2";
+        sub.textContent = signed(un) + " unrealized";
+        sub.style.color = un >= 0 ? "var(--green)" : "var(--red)";
+        amt.appendChild(sub);
+        row.appendChild(main);
+        row.appendChild(amt);
+        open.appendChild(row);
+      });
+      if (res.open.length > shown.length){
+        var more = document.createElement("p");
+        more.className = "empty";
+        more.textContent = "…and " + (res.open.length - shown.length) + " more open positions (largest shown first).";
+        open.appendChild(more);
+      }
+    }
+  }
+
+  function setError(msg){
+    var box = $("walletError");
+    if (msg){ box.textContent = msg; box.classList.add("show"); }
+    else box.classList.remove("show");
+  }
+  function setWarn(msgs){
+    var box = $("walletWarn");
+    if (msgs && msgs.length){
+      box.textContent = msgs.join(" ");
+      box.classList.add("show");
+    } else box.classList.remove("show");
+  }
+
+  function loadWallet(){
+    if (loading) return;
+    var address = $("walletAddress").value.trim();
+    if (!/^0x[0-9a-fA-F]{40}$/.test(address)){
+      setError("That doesn't look like a wallet address. Paste the public 0x… address from your Polymarket profile (42 characters).");
+      return;
+    }
+    setError(null);
+    setWarn(null);
+    saveWallet();
+    loading = true;
+    var btn = $("loadBtn");
+    btn.disabled = true;
+    btn.textContent = "Loading…";
+    $("status").textContent = "Reading wallet activity from Polymarket…";
+
+    var dayStart = watDayStartMs(Date.now());
+    var activityP = fetchPaged("/activity", address, 1000, 5, function(n){
+      $("status").textContent = "Reading wallet activity… " + n.toLocaleString("en-US") + " entries so far.";
+    });
+    var positionsP = fetchPaged("/positions", address, 500, 5, null)
+      .catch(function(){ return null; });
+    var valueP = fetchJson(API + "/value?user=" + encodeURIComponent(address))
+      .catch(function(){ return null; });
+
+    Promise.all([activityP, positionsP, valueP]).then(function(results){
+      var act = results[0], posRes = results[1], valRes = results[2];
+      var today = computeToday(act.items, dayStart);
+
+      var positions = posRes ? posRes.items : [];
+      var open = positions.filter(function(p){
+        return p.status === "OPEN" && (parseFloat(p.current_size) || 0) > 0;
+      }).sort(function(a, b){
+        return (parseFloat(b.current_value) || 0) - (parseFloat(a.current_value) || 0);
+      });
+      var redeemable = positions.filter(function(p){
+        return p.status === "REDEEMABLE" && (parseFloat(p.current_size) || 0) > 0;
+      });
+      var openValue = open.reduce(function(s, p){ return s + (parseFloat(p.current_value) || 0); }, 0);
+      var unrealized = open.reduce(function(s, p){ return s + (parseFloat(p.unrealized_pnl) || 0); }, 0);
+      // /value covers all positions (open + redeemable); prefer the open-only sum
+      // for the stat, but if positions failed to load, fall back to /value.
+      if (!posRes && valRes && valRes.data && isFinite(valRes.data.value))
+        openValue = valRes.data.value;
+
+      var warnings = [];
+      if (act.truncated)
+        warnings.push("This wallet has a very long history — only the most recent 5,000 activity entries were read, so cost basis for older buys may be incomplete.");
+      if (today.unknownBasis > 0)
+        warnings.push("Some of today's sells/redemptions had no matching buy in the history read, so their profit may be overstated.");
+      if (!posRes)
+        warnings.push("Open positions couldn't be loaded just now — today's realized number is still good. Refresh to retry positions.");
+      setWarn(warnings);
+
+      renderResult({
+        realized: today.realized, bought: today.bought, sold: today.sold,
+        todayItems: today.todayItems, realizedByIndex: today.realizedByIndex,
+        open: open, redeemable: redeemable,
+        openValue: openValue, unrealized: unrealized
+      });
+      $("status").textContent = "Updated " + watTime(Math.floor(Date.now() / 1000)) + " WAT · " +
+        act.items.length.toLocaleString("en-US") + " activity entries read.";
+      btn.textContent = "Refresh";
+    }).catch(function(err){
+      setError(err.message || "Something went wrong reading that wallet.");
+      $("status").textContent = "";
+      btn.textContent = "Load";
+    }).then(function(){
+      loading = false;
+      btn.disabled = false;
+    });
+  }
+
+  $("loadBtn").addEventListener("click", loadWallet);
+  $("walletAddress").addEventListener("keydown", function(e){
+    if (e.key === "Enter"){ e.preventDefault(); loadWallet(); }
+  });
+  $("goalTarget").addEventListener("input", function(){ saveWallet(); renderGoal(); });
+  $("goalChips").addEventListener("click", function(e){
+    var g = e.target.getAttribute("data-goal");
+    if (g){ $("goalTarget").value = g; saveWallet(); renderGoal(); }
+  });
+
+  /* ================= stake calculator (secondary) ================= */
+  var mode = "single";
+  var lastCalc = null;
+
+  function calcOne(target, priceCents, feeRate){
+    var p = priceCents / 100;
+    var shares = target / ((1 - p) * (1 - feeRate * p));
+    var fee = shares * feeRate * p * (1 - p);
+    var shareCost = shares * p;
+    var stake = shareCost + fee;
+    return {
+      target: target, p: p, priceCents: priceCents, feeRate: feeRate,
+      shares: shares, fee: fee, shareCost: shareCost, stake: stake,
+      payout: shares, profit: target, loss: stake,
+      breakeven: stake / shares
+    };
+  }
+  function readStakeInputs(){
+    return {
+      target: parseFloat($("target").value),
+      price: parseFloat($("price").value),
+      priceB: parseFloat($("priceB").value),
+      feeRate: parseFloat($("feeRate").value)
+    };
+  }
+  function validateStake(v){
+    if (!isFinite(v.target) || v.target <= 0) return "Enter a target profit above $0.";
+    if (!isFinite(v.price) || v.price <= 0 || v.price >= 100) return "Share price must be between 1¢ and 99¢.";
+    if (mode === "split" && (!isFinite(v.priceB) || v.priceB <= 0 || v.priceB >= 100))
+      return "Second bet price must be between 1¢ and 99¢.";
+    if (!isFinite(v.feeRate) || v.feeRate < 0 || v.feeRate >= 1) return "Fee rate must be 0 or more (0.05 for market orders, 0 for limit).";
+    return null;
+  }
+  function markChips(containerId, attr, value){
+    var btns = $(containerId).querySelectorAll("button");
+    for (var i = 0; i < btns.length; i++)
+      btns[i].classList.toggle("active", parseFloat(btns[i].getAttribute(attr)) === value);
+  }
+  var INPUT_KEY = "stake-calc-inputs-v1";
+  function saveStakeInputs(v){
+    try { localStorage.setItem(INPUT_KEY, JSON.stringify({ target: v.target, price: v.price, priceB: v.priceB, feeRate: v.feeRate, mode: mode })); } catch(e){}
+  }
+  function loadStakeInputs(){
+    try {
+      var raw = localStorage.getItem(INPUT_KEY);
+      if (!raw) return;
+      var v = JSON.parse(raw);
+      if (isFinite(v.target)) $("target").value = v.target;
+      if (isFinite(v.price)) $("price").value = v.price;
+      if (isFinite(v.priceB)) $("priceB").value = v.priceB;
+      if (isFinite(v.feeRate)) $("feeRate").value = v.feeRate;
+      if (v.mode === "split" || v.mode === "single") mode = v.mode;
+    } catch(e){}
+  }
+
+  function renderStake(){
+    var v = readStakeInputs();
+    $("priceEcho").textContent = isFinite(v.price) ? "— " + v.price + "¢" : "";
+    markChips("stakeChips", "data-target", v.target);
+    markChips("feeChips", "data-fee", v.feeRate);
+    if (isFinite(v.price) && document.activeElement !== $("priceRange"))
+      $("priceRange").value = Math.min(95, Math.max(5, Math.round(v.price)));
+
+    var err = validateStake(v);
+    var errBox = $("stakeError");
+    if (err){
+      errBox.textContent = err;
+      errBox.classList.add("show");
+      lastCalc = null;
+      return;
+    }
+    errBox.classList.remove("show");
+
+    if (mode === "single"){
+      var c = calcOne(v.target, v.price, v.feeRate);
+      lastCalc = { mode: mode, bets: [c], totalStake: c.stake, target: v.target };
+      $("stakeBig").textContent = money(c.stake);
+      $("heroCap").innerHTML = "to win <b>" + money(c.profit) + "</b> at " + v.price + "¢";
+      $("shares").textContent = c.shares.toFixed(2);
+      $("shareCost").textContent = money(c.shareCost);
+      $("fee").textContent = c.fee > 0 ? money(c.fee) : "$0.00 (maker)";
+      $("payout").textContent = money(c.payout);
+      $("profit").textContent = signed(c.profit);
+      $("loss").textContent = signed(-c.loss);
+      $("breakeven").textContent = (c.breakeven * 100).toFixed(1) + "%";
+      $("beHint").textContent = "At " + v.price + "¢ you need to win more than " +
+        (c.breakeven * 100).toFixed(1) + "% of bets like this to come out ahead after fees.";
+    } else {
+      var half = v.target / 2;
+      var a = calcOne(half, v.price, v.feeRate);
+      var b = calcOne(half, v.priceB, v.feeRate);
+      lastCalc = { mode: mode, bets: [a, b], totalStake: a.stake + b.stake, target: v.target };
+      $("splitStake1").textContent = money(a.stake);
+      $("splitDet1").textContent = a.shares.toFixed(2) + " shares at " + v.price + "¢ · wins " + signed(half) + " · fee " + money(a.fee);
+      $("splitStake2").textContent = money(b.stake);
+      $("splitDet2").textContent = b.shares.toFixed(2) + " shares at " + v.priceB + "¢ · wins " + signed(half) + " · fee " + money(b.fee);
+      $("splitTotal").textContent = money(a.stake + b.stake);
+      $("scBoth").textContent = signed(v.target);
+      var oneA = half - b.stake, oneB = half - a.stake;
+      var one = Math.min(oneA, oneB);
+      $("scOne").textContent = signed(one) + (Math.abs(oneA - oneB) > 0.005 ? " (worse case)" : "");
+      $("scOne").className = "v " + (one >= 0 ? "pos" : "neg");
+      $("scNone").textContent = signed(-(a.stake + b.stake));
+    }
+    saveStakeInputs(v);
+  }
+
+  function setMode(m){
+    mode = m;
+    var btns = $("modeChips").querySelectorAll("button");
+    for (var i = 0; i < btns.length; i++)
+      btns[i].classList.toggle("active", btns[i].getAttribute("data-mode") === m);
+    $("singleOut").style.display = m === "single" ? "" : "none";
+    $("splitOut").classList.toggle("show", m === "split");
+    $("priceBWrap").style.display = m === "split" ? "" : "none";
+    $("modeHint").textContent = m === "single"
+      ? "One bet for the full target."
+      : "Two bets, half the target each. Set the second price if the other game is priced differently.";
+    renderStake();
+  }
+
+  ["target","price","priceB","feeRate"].forEach(function(id){
+    $(id).addEventListener("input", renderStake);
+  });
+  $("priceRange").addEventListener("input", function(){
+    $("price").value = this.value;
+    renderStake();
+  });
+  $("stakeChips").addEventListener("click", function(e){
+    var t = e.target.getAttribute("data-target");
+    if (t){ $("target").value = t; renderStake(); }
+  });
+  $("feeChips").addEventListener("click", function(e){
+    var f = e.target.getAttribute("data-fee");
+    if (f !== null){ $("feeRate").value = f; renderStake(); }
+  });
+  $("modeChips").addEventListener("click", function(e){
+    var m = e.target.getAttribute("data-mode");
+    if (m) setMode(m);
+  });
+  $("copyBtn").addEventListener("click", function(){
+    if (!lastCalc) return;
+    var lines;
+    if (lastCalc.mode === "single"){
+      var c = lastCalc.bets[0];
+      lines = "Stake " + money(c.stake) + " (" + c.shares.toFixed(2) + " shares at " + c.priceCents +
+        "¢, fee " + money(c.fee) + ") to win " + money(c.profit) + ". Loss if it loses: " + money(c.loss) +
+        ". Breakeven: " + (c.breakeven * 100).toFixed(1) + "%.";
+    } else {
+      lines = lastCalc.bets.map(function(c, i){
+        return "Bet " + (i + 1) + ": stake " + money(c.stake) + " (" + c.shares.toFixed(2) +
+          " shares at " + c.priceCents + "¢) to win " + money(c.profit) + ".";
+      }).join("\n") + "\nTotal staked: " + money(lastCalc.totalStake) + ".";
+    }
+    var btn = this;
+    function done(){ btn.textContent = "Copied"; setTimeout(function(){ btn.textContent = "Copy summary"; }, 1600); }
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(lines).then(done, function(){});
+  });
+
+  /* ================= init ================= */
+  loadStakeInputs();
+  setMode(mode);
+  var hadWallet = loadSavedWallet();
+  renderGoal();
+  if (hadWallet && /^0x[0-9a-fA-F]{40}$/.test($("walletAddress").value.trim()))
+    loadWallet();
+})();
+</script>
+</body>
+</html>
